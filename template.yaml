@@ -59,13 +59,14 @@ Resources:
     Properties:
       CodeUri: .aws-sam/build/ContactFormFunction/
       Handler: ContactForm::ContactForm.ContactFormFunction::PostFunctionHandlerAsync
-      Runtime: dotnet8
+      Runtime: dotnet10
       Policies:
         - SNSPublishMessagePolicy:
             TopicName: !GetAtt ContactSns.TopicName
       Environment:
         Variables:
           CONTACT_SNS_TOPIC: !Ref ContactSns
+          ALLOWED_ORIGIN: !Sub https://${SubDomainName}.${DomainName}
       Events:
         PostEvent:
           Type: Api
@@ -81,7 +82,13 @@ Resources:
       StageName: dev
       Cors:
         AllowHeaders: "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Amz-Security-Token'"
-        AllowOrigin: "'*'"
+        AllowOrigin: !Sub "'https://${SubDomainName}.${DomainName}'"
+      # Limit for all callers together, to slow down anyone scripting the form
+      MethodSettings:
+        - HttpMethod: '*'
+          ResourcePath: '/*'
+          ThrottlingRateLimit: 0.2
+          ThrottlingBurstLimit: 5
 
   # Custom domain 
   CustomDomain:

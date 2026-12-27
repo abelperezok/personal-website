@@ -159,15 +159,19 @@
                     <form action="https://api.abelperezmartinez.com/v1/contact/" method="POST" id="contactForm">
                         <div class="form-group">
                             <label>Full Name</label>
-                            <input type="text" name="name" class="form-control" required placeholder="Please enter your name">
+                            <input type="text" name="name" class="form-control" maxlength="100" required placeholder="Please enter your name">
                         </div>
                         <div class="form-group">
                             <label>Email Address</label>
-                            <input type="email" name="email" class="form-control" required placeholder="Please enter your email address">
+                            <input type="email" name="email" class="form-control" maxlength="254" required placeholder="Please enter your email address">
                         </div>
                         <div class="form-group">
                             <label>Message</label>
-                            <textarea rows="5" name="message" class="form-control" required placeholder="Please leave some message"></textarea>
+                            <textarea rows="5" name="message" class="form-control" maxlength="4000" required placeholder="Please leave some message"></textarea>
+                        </div>
+                        <div class="d-none" aria-hidden="true">
+                            <label>Leave this empty</label>
+                            <input type="text" name="website" tabindex="-1" autocomplete="off">
                         </div>
                         <p class="small text-muted">I use your name, email address and message only to reply to you.</p>
                         <div id="email-alert" class="alert alert-success alert-dismissible fade show d-none">
@@ -175,6 +179,9 @@
                                 <span>&times;</span>
                             </button>
                             <strong>Email sent</strong> Thank you for reaching out.
+                        </div>
+                        <div id="email-error" class="alert alert-danger d-none" role="alert">
+                            <strong>Your message was not sent.</strong> Please try again in a few minutes, or <a href="https://calendar.app.google/S2YkBE7Y1VA5zSX49" target="_blank" rel="noopener">book a call</a> instead.
                         </div>
                         <div class="form-group">
                             <button id="form-send" type="submit" class="btn btn-primary" >
