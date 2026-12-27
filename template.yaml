@@ -29,10 +29,6 @@ Parameters:
     Type: String
     Default: false
     AllowedValues: [true, false]
-  LambdaEdgeRedirectFunction:
-    Description: The Arn of Lambda@Edge function, it must be in N. Virginia (US-EAST-1) region
-    Type: String
-    Default: ""
 
 Globals:
   Api:
@@ -158,6 +154,41 @@ Resources:
               ArnLike:
                 AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/*
 
+  # Sends the naked domain to the subdomain, keeping the path and query string
+  CanonicalRedirectFunction:
+    Type: AWS::CloudFront::Function
+    Condition: includeRedirect
+    Properties:
+      Name: !Sub ${AWS::StackName}-canonical-redirect
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Redirect the naked domain to the subdomain
+        Runtime: cloudfront-js-2.0
+      FunctionCode: !Sub |
+        function handler(event) {
+          var request = event.request;
+          if (request.headers.host.value !== '${DomainName}') {
+            return request;
+          }
+
+          var query = [];
+          Object.keys(request.querystring).forEach(function (key) {
+            var item = request.querystring[key];
+            (item.multiValue || [item]).forEach(function (entry) {
+              query.push(entry.value === '' ? key : key + '=' + entry.value);
+            });
+          });
+          var suffix = query.length ? '?' + query.join('&') : '';
+
+          return {
+            statusCode: 301,
+            statusDescription: 'Moved Permanently',
+            headers: {
+              location: { value: 'https://${SubDomainName}.${DomainName}' + request.uri + suffix }
+            }
+          };
+        }
+
   # CloudFront distribution
   WWWCloudFront:
     Type: AWS::CloudFront::Distribution
@@ -190,12 +221,11 @@ Resources:
           MaxTTL: 31536000
           SmoothStreaming: false
           ViewerProtocolPolicy: redirect-to-https
-          LambdaFunctionAssociations:
-            - !If
-                - includeRedirect
-                - EventType: viewer-request
-                  LambdaFunctionARN: !Ref LambdaEdgeRedirectFunction
-                - !Ref "AWS::NoValue"
+          FunctionAssociations: !If
+            - includeRedirect
+            - - EventType: viewer-request
+                FunctionARN: !GetAtt CanonicalRedirectFunction.FunctionMetadata.FunctionARN
+            - !Ref "AWS::NoValue"
         Enabled: true
         HttpVersion: http2
         Origins:
