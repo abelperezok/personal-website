@@ -127,9 +127,39 @@ Resources:
         IndexDocument: index.html
         ErrorDocument: error.html
 
+  # Lets CloudFront, and no anonymous visitor, read the bucket
+  StaticSiteOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ${AWS::StackName}-static-site
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  StaticSiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref StaticSiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${StaticSiteBucket.Arn}/*
+            # Any distribution in this account. Naming the one below would make
+            # this policy wait for it, and it must exist before the origin switches.
+            Condition:
+              ArnLike:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/*
+
   # CloudFront distribution
   WWWCloudFront:
     Type: AWS::CloudFront::Distribution
+    DependsOn: StaticSiteBucketPolicy
     Properties:
       DistributionConfig:
         Aliases:
@@ -167,16 +197,21 @@ Resources:
         Enabled: true
         HttpVersion: http2
         Origins:
-          - DomainName: !Select [2, !Split ["/", !GetAtt StaticSiteBucket.WebsiteURL]]
+          - DomainName: !GetAtt StaticSiteBucket.RegionalDomainName
             Id: S3Bucket
-            CustomOriginConfig:
-              HTTPPort: 80
-              OriginProtocolPolicy: http-only
+            OriginAccessControlId: !GetAtt StaticSiteOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        # A private bucket answers 403 for a page that does not exist
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 404
+            ResponsePagePath: /404.html
         PriceClass: PriceClass_100
         ViewerCertificate:
           SslSupportMethod: sni-only
           AcmCertificateArn: !Ref CertificateArn
-          MinimumProtocolVersion: TLSv1.1_2016
+          MinimumProtocolVersion: TLSv1.2_2021
 
   # Route53 A record
   WWWRecordSet:
