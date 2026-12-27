@@ -1,0 +1,116 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Lets the GitHub Actions deploy workflow sign in to AWS with short-lived
+  credentials. Deployed by hand, so the workflow cannot change its own permissions.
+
+Parameters:
+  GitHubRepository:
+    Type: String
+    Default: abelperezok/personal-website
+  GitHubRepositoryWithIds:
+    Description: The same repository in GitHub's newer owner@id/repo@id form
+    Type: String
+    Default: abelperezok@871643/personal-website@234428320
+  Branch:
+    Type: String
+    Default: master
+  StackName:
+    Type: String
+    Default: www-abelperezmartinez-com
+  PackageBucket:
+    Type: String
+    Default: abelperez-temp
+  WebsiteBucket:
+    Type: String
+    Default: www-abelperezmartinez-com-staticsitebucket-fzebgrl9qqrs
+  CloudFormationRoleName:
+    Type: String
+    Default: cf-fullaccess-role
+
+Resources:
+  # An AWS account can have only one of these for GitHub
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: github-deploy-personal-website
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubRepository}:ref:refs/heads/${Branch}
+                  - !Sub repo:${GitHubRepositoryWithIds}:ref:refs/heads/${Branch}
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: PackageBucketList
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                Resource: !Sub arn:aws:s3:::${PackageBucket}
+              - Sid: PackageBucketObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource: !Sub arn:aws:s3:::${PackageBucket}/${StackName}/*
+              - Sid: WebsiteBucketList
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${WebsiteBucket}
+              - Sid: WebsiteBucketObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub arn:aws:s3:::${WebsiteBucket}/*
+              - Sid: UpdateStack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:GetTemplate
+                Resource: !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${StackName}/*
+              - Sid: ReadTemplateSummary
+                Effect: Allow
+                Action: cloudformation:GetTemplateSummary
+                Resource: '*'
+              - Sid: UseSamTransform
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
+              - Sid: HandStackWorkToCloudFormation
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/${CloudFormationRoleName}
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: cloudformation.amazonaws.com
+
+Outputs:
+  DeployRoleArn:
+    Value: !GetAtt DeployRole.Arn
