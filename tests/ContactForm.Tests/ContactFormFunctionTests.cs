@@ -2,23 +2,22 @@ using System.Text.Json;
 using Amazon.Lambda.APIGatewayEvents;
 using Amazon.Lambda.TestUtilities;
 using Amazon.SimpleNotificationService;
-using NSubstitute;
-using NSubstitute.ExceptionExtensions;
+using Moq;
 using Xunit;
 
 namespace ContactForm.Tests;
 
 public class ContactFormFunctionTests
 {
-    private readonly IAmazonSimpleNotificationService _sns = Substitute.For<IAmazonSimpleNotificationService>();
+    private readonly Mock<IAmazonSimpleNotificationService> _sns = new();
 
     private Task<APIGatewayProxyResponse> Post(string? body) =>
-        new ContactFormFunction(_sns).PostFunctionHandlerAsync(new APIGatewayProxyRequest { Body = body }, new TestLambdaContext());
+        new ContactFormFunction(_sns.Object).PostFunctionHandlerAsync(new APIGatewayProxyRequest { Body = body }, new TestLambdaContext());
 
     private static string Body(string name = "Sam", string email = "sam@example.com", string message = "Hello", string website = "") =>
         JsonSerializer.Serialize(new { Name = name, Email = email, Message = message, Website = website });
 
-    private int Published() => _sns.ReceivedCalls().Count();
+    private int Published() => _sns.Invocations.Count;
 
     [Fact]
     public async Task Publishes_a_valid_message()
@@ -84,7 +83,7 @@ public class ContactFormFunctionTests
     [Fact]
     public async Task Reports_a_publishing_failure()
     {
-        _sns.PublishAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _sns.Setup(s => s.PublishAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new AmazonSimpleNotificationServiceException("down"));
 
         var response = await Post(Body());
