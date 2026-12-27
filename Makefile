@@ -20,7 +20,6 @@ DomainName = abelperezmartinez.com
 SubDomainName = www
 CertificateArn = arn:aws:acm:us-east-1:976153948458:certificate/2dd4c957-22dd-4ee6-b27a-7ab40283269b
 IncludeRedirectToSubDomain = true
-LambdaEdgeRedirectFunction = arn:aws:lambda:us-east-1:976153948458:function:abelperezmartinez-base-v2-CloudFrontHttpCanonicalR-10GRJW7WOAW5M:6
 
 .PHONY: clean
 clean:
@@ -48,8 +47,7 @@ deploy: package
 	--no-fail-on-empty-changeset \
 	--role-arn $(CF_ROLE) \
 	--parameter-overrides ContactEmail=$(ContactEmail) DomainName=$(DomainName) SubDomainName=$(SubDomainName) \
-	CertificateArn=$(CertificateArn) IncludeRedirectToSubDomain=$(IncludeRedirectToSubDomain) \
-	LambdaEdgeRedirectFunction=$(LambdaEdgeRedirectFunction)
+	CertificateArn=$(CertificateArn) IncludeRedirectToSubDomain=$(IncludeRedirectToSubDomain)
 
 .PHONY: start-api
 start-api:
