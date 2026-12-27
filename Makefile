@@ -26,6 +26,10 @@ LambdaEdgeRedirectFunction = arn:aws:lambda:us-east-1:976153948458:function:abel
 clean:
 	rm -rf ./.aws-sam/
 
+.PHONY: test
+test:
+	dotnet test tests/ContactForm.Tests
+
 .PHONY: build
 build: clean
 	dotnet lambda package --project-location $(SRC)/$(PROJECT_NAME)/ $(BUILD_OUTPUT_ZIP)
