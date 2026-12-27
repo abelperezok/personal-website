@@ -57,7 +57,9 @@ start-api:
 
 .PHONY: frontend
 frontend:
-	aws s3 sync src/Website/ s3://$(S3_BUCKET_WEB)/ --delete --acl=public-read
+	# cp uploads every file, so none keeps a public ACL from an earlier deploy
+	aws s3 cp src/Website/ s3://$(S3_BUCKET_WEB)/ --recursive
+	aws s3 sync src/Website/ s3://$(S3_BUCKET_WEB)/ --delete
 
 
 
